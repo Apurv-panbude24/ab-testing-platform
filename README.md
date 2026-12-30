@@ -2,7 +2,9 @@
 
 A pipeline that checks whether an A/B test can be trusted before anyone reads its result.
 
-**Status:** day 1 of 6 is in progress. The table under [Milestones](#milestones) says what exists.
+**Status:** day 1 of 6. The download step works on the real files. The load step is written but
+**not yet verified**: it has not run against PostgreSQL. Statistics, trust checks and decisions
+are planned, see [Milestones](#milestones).
 
 ## Problem
 
@@ -36,11 +38,61 @@ Citations:
 - Liu, C. H. B., Cardoso, Â., Couturier, P., McCoy, E. J. Datasets for Online Controlled
   Experiments. [arXiv:2111.10198](https://arxiv.org/abs/2111.10198)
 
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/), Docker and `make`.
+
+```bash
+cp .env.example .env    # then set POSTGRES_PASSWORD in .env
+make up                 # start PostgreSQL 17 on 127.0.0.1:5442 and wait until it is ready
+make ingest             # download both files, then load them
+make test               # needs no internet; database tests are skipped if PostgreSQL is not running
+make lint
+make down               # stop PostgreSQL, the data stays in its Docker volume
+```
+
+The steps also run on their own:
+
+```bash
+uv run ab-testing download
+uv run --env-file .env ab-testing load
+```
+
+### What `ingest` does
+
+**Download.** Each file goes to a temporary file first and is kept only if its SHA-256 checksum is
+right. A file that is already there with the right checksum is not downloaded again. Network errors
+are tried three times.
+
+**Load.** Each file fills one table: `raw.upworthy_packages` and `raw.asos_experiments`.
+
+- Source columns are stored as text, so values stay as published. Types come with the dbt models.
+  Empty values are `NULL`. The first Upworthy column has no name in the file and is called
+  `source_index`.
+- Two columns are added: `source_file` and `loaded_at`.
+- **Safe to run again:** a load replaces all rows of its table in one transaction, so nothing is
+  duplicated. If it fails, the previous rows stay.
+- Before the commit, the table is compared with the file: number of rows, number of non-empty values
+  per column, and the exact sum of every numeric column. Row counts alone can hide a parsing error.
+  The file is read by a second parser for this, not by the one that filled the table.
+
+### Layout
+
+```
+src/ab_testing_platform/sources.py    the two files: URL, size, checksum, columns
+src/ab_testing_platform/download.py   download, retries, checksum
+src/ab_testing_platform/load.py       load and comparison with the file
+src/ab_testing_platform/database.py   connection settings from the environment
+src/ab_testing_platform/cli.py        the ab-testing command
+tests/                                database tests use a separate database, ab_testing_test
+```
+
 ## Milestones
 
 | Day | Work | Status |
 |---|---|---|
-| 1 | Data sources, download with checksum, first load into PostgreSQL | in progress |
+| 1 | Data sources, download with checksum | done |
+| 1 | First load into PostgreSQL | written, not yet verified |
 | 2 | Statistics: sample ratio check, difference in click rate, correction for many variants, power | planned |
 | 3 | dbt models and data-quality tests, trust check against the known broken period | planned |
 | 4 | Early stopping on the ASOS data, CI, Docker images | planned |
