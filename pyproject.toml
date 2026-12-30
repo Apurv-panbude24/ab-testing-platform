@@ -1,0 +1,29 @@
+[project]
+name = "ab-testing-platform"
+version = "0.1.0"
+description = "Checks whether an A/B test can be trusted before its result is read."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = ["psycopg[binary]>=3.2,<4"]
+
+[project.scripts]
+ab-testing = "ab_testing_platform.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff==0.17.8"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
