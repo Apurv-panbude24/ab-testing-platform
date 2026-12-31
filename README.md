@@ -2,9 +2,8 @@
 
 A pipeline that checks whether an A/B test can be trusted before anyone reads its result.
 
-**Status:** day 1 of 6. The download step works on the real files. The load step is written but
-**not yet verified**: it has not run against PostgreSQL. Statistics, trust checks and decisions
-are planned, see [Milestones](#milestones).
+**Status:** day 1 of 6. Both files download and load into PostgreSQL. Statistics, trust checks and
+decisions are planned, see [Milestones](#milestones).
 
 ## Problem
 
@@ -76,6 +75,10 @@ are tried three times.
   per column, and the exact sum of every numeric column. Row counts alone can hide a parsing error.
   The file is read by a second parser for this, not by the one that filled the table.
 
+On the real files, `raw.upworthy_packages` holds 22,666 rows with 81,024,151 impressions and
+1,231,208 clicks, and `raw.asos_experiments` holds 24,153 rows from 78 experiments. A second run
+gives the same row counts.
+
 ### Layout
 
 ```
@@ -92,7 +95,7 @@ tests/                                database tests use a separate database, ab
 | Day | Work | Status |
 |---|---|---|
 | 1 | Data sources, download with checksum | done |
-| 1 | First load into PostgreSQL | written, not yet verified |
+| 1 | First load into PostgreSQL | done |
 | 2 | Statistics: sample ratio check, difference in click rate, correction for many variants, power | planned |
 | 3 | dbt models and data-quality tests, trust check against the known broken period | planned |
 | 4 | Early stopping on the ASOS data, CI, Docker images | planned |
