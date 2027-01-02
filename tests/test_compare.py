@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from ab_testing_platform.compare import Variant, compare
+from ab_testing_platform.compare import Variant, compare, compare_all
 
 
 def test_interval_matches_a_published_value():
@@ -93,3 +93,65 @@ def test_a_variant_without_impressions_has_no_click_rate():
 def test_rejects_an_impossible_alpha(alpha):
     with pytest.raises(ValueError, match="alpha"):
         compare(Variant(100, 5), Variant(100, 5), alpha=alpha)
+
+
+def test_all_pairs_match_statsmodels():
+    # statsmodels 0.14.2: intervals as above with alpha = 0.05 / 3, p-values as above followed by
+    # multipletests(p_values, method="bonferroni"). Uncorrected, the first pair has p = 0.0197.
+    variants = [Variant(3500, 45), Variant(3500, 70), Variant(3400, 52)]
+
+    results = compare_all(variants)
+
+    assert [(pair.first, pair.second) for pair in results] == [(0, 1), (0, 2), (1, 2)]
+    assert [pair.result.p_value for pair in results] == pytest.approx([0.05914865, 1.0, 0.42344744])
+    assert [pair.result.low for pair in results] == pytest.approx(
+        [-0.014468217073883023, -0.009303042018525547, -0.0029431898333959336]
+    )
+    assert [pair.result.high for pair in results] == pytest.approx(
+        [0.00019066139141585888, 0.004415602205011744, 0.012333305702349296]
+    )
+
+
+def test_two_variants_need_no_correction():
+    variants = [Variant(3500, 60), Variant(3500, 40)]
+
+    assert compare_all(variants)[0].result == compare(*variants)
+
+
+def test_interval_and_corrected_p_value_never_contradict_each_other():
+    rng = np.random.default_rng(20270102)
+    seen = set()
+    for _ in range(300):
+        clicks = rng.binomial(3_500, rng.uniform(0.01, 0.025, size=5)).tolist()
+        for pair in compare_all([Variant(3_500, count) for count in clicks]):
+            significant = pair.result.p_value < 0.05
+            excludes_zero = pair.result.low > 0 or pair.result.high < 0
+            assert significant == excludes_zero
+            seen.add(significant)
+
+    assert seen == {True, False}
+
+
+def test_false_alarm_rate_of_a_whole_test_stays_below_5_percent():
+    # Six comparisons per test, no real difference. Without a correction about 20% of the tests
+    # would show a false one. Standard deviation of the share with 2,000 tests: 0.5 points.
+    rng = np.random.default_rng(20270102)
+    clicks = rng.binomial(3_500, 0.015, size=(2_000, 4)).tolist()
+
+    false_alarms = sum(
+        any(pair.result.p_value < 0.05 for pair in compare_all([Variant(3_500, c) for c in test]))
+        for test in clicks
+    )
+
+    assert 0.02 <= false_alarms / len(clicks) <= 0.055
+
+
+def test_one_variant_cannot_be_compared():
+    with pytest.raises(ValueError, match="two variants"):
+        compare_all([Variant(100, 5)])
+
+
+def test_alpha_is_checked_before_it_is_divided():
+    # 5 instead of 0.05, divided by 91 pairs, would look like a valid level.
+    with pytest.raises(ValueError, match="alpha"):
+        compare_all([Variant(100, 5)] * 14, alpha=5)

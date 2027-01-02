@@ -2,7 +2,9 @@
 
 import math
 import operator
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from itertools import combinations
 
 from scipy import stats
 
@@ -39,6 +41,15 @@ class Difference:
     p_value: float
 
 
+@dataclass(frozen=True)
+class Comparison:
+    """The result for one pair. `first` and `second` are positions in the list of variants."""
+
+    first: int
+    second: int
+    result: Difference
+
+
 def compare(first: Variant, second: Variant, alpha: float = 0.05) -> Difference:
     """Difference in click rate with its (1 - alpha) confidence interval and two-sided p-value.
 
@@ -65,3 +76,24 @@ def compare(first: Variant, second: Variant, alpha: float = 0.05) -> Difference:
         high=float(min(centre + margin, 1)),
         p_value=float(2 * stats.norm.sf(abs(centre) / standard_error)),
     )
+
+
+def compare_all(variants: Sequence[Variant], alpha: float = 0.05) -> list[Comparison]:
+    """Compare every variant with every other one, corrected for the number of comparisons.
+
+    Bonferroni correction: with m comparisons, each interval uses alpha / m and each p-value is
+    multiplied by m. The chance of any false difference in the whole test stays at most alpha,
+    and a corrected p-value is below alpha exactly when its interval excludes zero.
+    """
+    if len(variants) < 2:
+        raise ValueError("A comparison needs at least two variants.")
+    if not 0 < alpha < 1:
+        raise ValueError("alpha must be between 0 and 1.")
+    pairs = list(combinations(range(len(variants)), 2))
+
+    comparisons = []
+    for first, second in pairs:
+        result = compare(variants[first], variants[second], alpha / len(pairs))
+        corrected = replace(result, p_value=min(1.0, result.p_value * len(pairs)))
+        comparisons.append(Comparison(first, second, corrected))
+    return comparisons
