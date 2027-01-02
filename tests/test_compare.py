@@ -155,3 +155,15 @@ def test_alpha_is_checked_before_it_is_divided():
     # 5 instead of 0.05, divided by 91 pairs, would look like a valid level.
     with pytest.raises(ValueError, match="alpha"):
         compare_all([Variant(100, 5)] * 14, alpha=5)
+
+
+def test_refuses_more_variants_than_the_limit():
+    # The number of pairs grows with the square: 100 variants already have 4,950.
+    assert len(compare_all([Variant(100, 5)] * 100)) == 4_950
+    with pytest.raises(ValueError, match="at most 100"):
+        compare_all([Variant(100, 5)] * 101)
+
+
+def test_the_message_about_too_many_clicks_has_no_numbers():
+    with pytest.raises(ValueError, match="^A variant has more clicks than impressions.$"):
+        Variant(10, 11)

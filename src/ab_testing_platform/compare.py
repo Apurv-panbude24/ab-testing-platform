@@ -8,6 +8,9 @@ from itertools import combinations
 
 from scipy import stats
 
+# Every pair is compared, so the work grows with the square. Real tests have up to 14 variants.
+MAX_VARIANTS = 100
+
 
 @dataclass(frozen=True)
 class Variant:
@@ -22,7 +25,7 @@ class Variant:
         if impressions < 0 or clicks < 0:
             raise ValueError("Impressions and clicks cannot be negative.")
         if clicks > impressions:
-            raise ValueError(f"A variant has more clicks ({clicks}) than impressions.")
+            raise ValueError("A variant has more clicks than impressions.")
 
     @property
     def rate(self) -> float:
@@ -82,11 +85,15 @@ def compare_all(variants: Sequence[Variant], alpha: float = 0.05) -> list[Compar
     """Compare every variant with every other one, corrected for the number of comparisons.
 
     Bonferroni correction: with m comparisons, each interval uses alpha / m and each p-value is
-    multiplied by m. The chance of any false difference in the whole test stays at most alpha,
-    and a corrected p-value is below alpha exactly when its interval excludes zero.
+    multiplied by m. This aims to keep the chance of any false difference in the whole test at or
+    below alpha. It rests on a normal approximation, so the chance can be higher when variants are
+    very unequal in size and have few clicks. A corrected p-value is below alpha exactly when its
+    interval excludes zero.
     """
     if len(variants) < 2:
         raise ValueError("A comparison needs at least two variants.")
+    if len(variants) > MAX_VARIANTS:
+        raise ValueError(f"A comparison can have at most {MAX_VARIANTS} variants.")
     if not 0 < alpha < 1:
         raise ValueError("alpha must be between 0 and 1.")
     pairs = list(combinations(range(len(variants)), 2))
