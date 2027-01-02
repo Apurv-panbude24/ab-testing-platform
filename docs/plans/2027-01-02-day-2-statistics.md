@@ -85,7 +85,8 @@ only text. In this order:
 2. `keep running`: too little data to check the split, or a variant without impressions.
 3. `ship`: one variant is significantly better than every other one.
 4. `do not ship`: no such variant, and every variant has the impressions needed for a 20% effect.
-5. `keep running`: no such variant, and not enough impressions, or no clicks at all.
+5. `keep running`: no such variant, and not enough impressions, or a click rate from which a 20% lift
+   cannot be planned (no clicks at all, or a rate so high that 20% more would pass 100%).
 
 A clear winner ships before the needed impressions are reached, because its interval already includes
 the uncertainty of a small test. This only holds if the result is read once. Upworthy's editors could

@@ -24,9 +24,13 @@ Limits
     Airflow runs the steps every day, replaying the archive by date. Docker starts everything.
 
 ## Decisions a test can get
-1. `invalid`: the split does not match the plan (sample ratio mismatch). No result is shown.
-2. `keep running`: not enough data for the effect we want to find.
-3. `ship` or `do not ship`: with effect, confidence interval and correction for several variants.
+Checked in this order:
+1. `invalid`: the split does not match the plan (sample ratio mismatch, chi-square test, p below 0.0005). No result is shown.
+2. `ship`: one variant is significantly better than every other one, after correction for all comparisons in the test. With effect and confidence interval.
+3. `do not ship`: no such variant, although there is enough data for the smallest effect worth finding, a 20% relative lift in click rate.
+4. `keep running`: no such variant, and not enough data for that effect or to check the split.
+
+The Upworthy file holds no planned split and names no control, so an equal split is assumed and every variant is compared with every other one. A result is assumed to be read once. Reasons and sources: [day 2 plan](plans/2027-01-02-day-2-statistics.md).
 
 ## Milestones
 | Day | Work |

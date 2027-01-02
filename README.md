@@ -2,8 +2,9 @@
 
 A pipeline that checks whether an A/B test can be trusted before anyone reads its result.
 
-**Status:** day 1 of 6. Both files download and load into PostgreSQL. Statistics, trust checks and
-decisions are planned, see [Milestones](#milestones).
+**Status:** day 2 of 6. Both files download and load into PostgreSQL, and tested Python functions
+check a split, compare variants and decide. They are not connected to the database yet, see
+[Milestones](#milestones).
 
 ## Problem
 
@@ -79,6 +80,48 @@ On the real files, `raw.upworthy_packages` holds 22,666 rows with 81,024,151 imp
 1,231,208 clicks, and `raw.asos_experiments` holds 24,153 rows from 78 experiments. A second run
 gives the same row counts.
 
+### Statistics
+
+The functions take counts, not database rows. `decide` runs the whole check for one test:
+
+```python
+from ab_testing_platform.compare import Variant
+from ab_testing_platform.decide import decide
+
+decision = decide([Variant(10_000, 150), Variant(10_000, 250), Variant(10_000, 160)])
+decision.verdict  # 'ship'
+decision.winner  # 1, the second variant
+decision.comparisons[0].result  # first minus second: difference, low, high, p_value
+
+decide([Variant(10_000, 150), Variant(12_000, 400)]).verdict  # 'invalid', uneven split
+decide([Variant(3_500, 50), Variant(3_500, 55)]).verdict  # 'keep running'
+```
+
+| Function | Answers | Method |
+|---|---|---|
+| `check_split` | Were visitors split as planned? | chi-square test, mismatch below p = 0.0005 |
+| `compare` | How far apart are two click rates? | Agresti-Caffo interval, p-value from the same calculation |
+| `compare_all` | Which variants differ? | every pair, Bonferroni correction within one test |
+| `impressions_needed` | How much data does a given lift need? | normal approximation, 80% power |
+| `detectable_lift` | Which lift can this much data find? | the reverse of `impressions_needed` |
+| `decide` | `invalid`, `keep running`, `ship` or `do not ship`? | rules in [docs/design.md](docs/design.md) |
+
+The tests compare the functions with published examples and with statsmodels, and measure false
+alarms, interval coverage and power on simulated tests.
+
+Know before use:
+
+- **Equal split is an assumption** unless you pass `shares`. The Upworthy file does not hold the
+  planned split. The sources support an equal one, but none confirms it for every test.
+- **The smallest lift worth finding, 20%, is a judgement.** At a click rate of 1.5% it needs about
+  28,000 impressions per variant, so small tests often end as `keep running`. Change it with `lift`.
+- **A result may be read only once.** Upworthy's editors could watch a test and stop it, so on that
+  data false winners are more frequent than the 5% limit says.
+- The correction covers one test, not a list of winners from many tests.
+
+Every decision with its reason and source is in the
+[day 2 plan](docs/plans/2027-01-02-day-2-statistics.md).
+
 ### Layout
 
 ```
@@ -87,6 +130,10 @@ src/ab_testing_platform/download.py   download, retries, checksum
 src/ab_testing_platform/load.py       load and comparison with the file
 src/ab_testing_platform/database.py   connection settings from the environment
 src/ab_testing_platform/cli.py        the ab-testing command
+src/ab_testing_platform/split.py      check of the planned split
+src/ab_testing_platform/compare.py    difference in click rate, all pairs, correction
+src/ab_testing_platform/power.py      impressions needed, detectable lift
+src/ab_testing_platform/decide.py     one decision per test
 tests/                                database tests use a separate database, ab_testing_test
 ```
 
@@ -96,7 +143,7 @@ tests/                                database tests use a separate database, ab
 |---|---|---|
 | 1 | Data sources, download with checksum | done |
 | 1 | First load into PostgreSQL | done |
-| 2 | Statistics: sample ratio check, difference in click rate, correction for many variants, power | planned |
+| 2 | Statistics: sample ratio check, difference in click rate, correction for many variants, power | done |
 | 3 | dbt models and data-quality tests, trust check against the known broken period | planned |
 | 4 | Early stopping on the ASOS data, CI, Docker images | planned |
 | 5 | Airflow, logging, alerts, error handling | planned |
