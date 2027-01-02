@@ -1,0 +1,67 @@
+"""Compares the click rates of variants: difference, confidence interval and p-value."""
+
+import math
+import operator
+from dataclasses import dataclass
+
+from scipy import stats
+
+
+@dataclass(frozen=True)
+class Variant:
+    """What one variant collected. Every impression has at most one click."""
+
+    impressions: int
+    clicks: int
+
+    def __post_init__(self) -> None:
+        impressions = operator.index(self.impressions)  # TypeError unless whole numbers
+        clicks = operator.index(self.clicks)
+        if impressions < 0 or clicks < 0:
+            raise ValueError("Impressions and clicks cannot be negative.")
+        if clicks > impressions:
+            raise ValueError(f"A variant has more clicks ({clicks}) than impressions.")
+
+    @property
+    def rate(self) -> float:
+        if self.impressions == 0:
+            raise ValueError("A variant without impressions has no click rate.")
+        return self.clicks / self.impressions
+
+
+@dataclass(frozen=True)
+class Difference:
+    """First minus second variant, as a fraction: 0.01 is one percentage point."""
+
+    difference: float
+    low: float
+    high: float
+    p_value: float
+
+
+def compare(first: Variant, second: Variant, alpha: float = 0.05) -> Difference:
+    """Difference in click rate with its (1 - alpha) confidence interval and two-sided p-value.
+
+    Uses the Agresti-Caffo method: add one click and one impression without a click to each
+    variant, then apply the usual normal formula. That keeps the result usable with few or no
+    clicks. Interval and p-value share one standard error, so the p-value is below alpha exactly
+    when the interval excludes zero. Assumes independent impressions and one look at the result.
+    """
+    if not 0 < alpha < 1:
+        raise ValueError("alpha must be between 0 and 1.")
+    difference = first.rate - second.rate
+
+    first_n, second_n = first.impressions + 2, second.impressions + 2
+    first_rate, second_rate = (first.clicks + 1) / first_n, (second.clicks + 1) / second_n
+    centre = first_rate - second_rate
+    standard_error = math.sqrt(
+        first_rate * (1 - first_rate) / first_n + second_rate * (1 - second_rate) / second_n
+    )
+    margin = stats.norm.isf(alpha / 2) * standard_error
+
+    return Difference(
+        difference=difference,
+        low=float(max(centre - margin, -1)),
+        high=float(min(centre + margin, 1)),
+        p_value=float(2 * stats.norm.sf(abs(centre) / standard_error)),
+    )
