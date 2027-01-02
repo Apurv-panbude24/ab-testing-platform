@@ -69,6 +69,23 @@ def test_too_little_data_gives_no_p_value(impressions):
     assert result.p_value is None
 
 
+def test_the_expected_count_decides_if_there_is_enough_data():
+    # The smaller variant has 5 impressions but should have had 3.
+    assert check_split([995, 5], shares=[0.997, 0.003]).status == "too little data"
+
+
+def test_the_limit_lies_at_0_0005():
+    # One more impression moves p from 0.000501 to 0.000465. Statistic 2 × 174² / 5000 = 12.1104
+    # and 2 × 175² / 5000 = 12.25, with p = erfc(sqrt(statistic / 2)) for two variants.
+    just_above = check_split([5174, 4826])
+    just_below = check_split([5175, 4825])
+
+    assert just_above.p_value == pytest.approx(math.erfc(math.sqrt(12.1104 / 2)))
+    assert just_above.status == "ok"
+    assert just_below.p_value == pytest.approx(math.erfc(math.sqrt(12.25 / 2)))
+    assert just_below.status == "mismatch"
+
+
 def test_five_expected_impressions_are_enough():
     assert check_split([5, 5]).p_value == pytest.approx(1.0)
 

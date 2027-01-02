@@ -62,9 +62,9 @@ def test_interval_contains_the_true_difference_in_95_percent_of_cases():
 
 
 def test_interval_stays_between_minus_one_and_one():
-    result = compare(Variant(1, 1), Variant(1, 0))
-
-    assert -1 <= result.low <= result.high <= 1
+    # Uncut, the limits would be 1.09 and -1.09.
+    assert compare(Variant(1, 1), Variant(1, 0)).high == 1
+    assert compare(Variant(1, 0), Variant(1, 1)).low == -1
 
 
 @pytest.mark.parametrize(
