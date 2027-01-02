@@ -22,7 +22,8 @@ The file has no column for the planned split. What the sources say:
   [`Array#sample`](https://ruby-doc.org/core-1.9.3/Array.html#method-i-sample) takes a random number
   times the length of the list, so every element has the same chance.
 - A [later paper on the archive](https://arxiv.org/abs/2406.02611) says Upworthy assigned traffic
-  "with equal probability" during the test phase. It does not cite a source for that.
+  "with equal probability" during the test phase. It says so twice (sections 2 and 4), without citing a
+  source for it.
 
 So an equal split follows from the method, as long as each package was in the list once. No source
 confirms that for every test. Equal is the default, and any other split can be passed in.
@@ -129,3 +130,22 @@ Each task starts with its failing test and ends with a commit.
    real comparison; both functions undo each other; edge cases.
 5. **Decision.** One test per rule and for the order of the rules.
 6. **README and design.** Then a read-only run on the real data to see that nothing fails.
+
+## Changes after review
+
+The thresholds, the 20% lift and the decision rules did not change. They were fixed before the
+functions ran on the real data.
+
+| Change | Why |
+|---|---|
+| The reason of `do not ship` and `keep running` says if some variants differ | Two good variants can both beat a third. "No winner" alone hid that. |
+| `decide` refuses an infinite lift | It gave `keep running` instead of an error. |
+| `compare_all` takes at most 100 variants | The number of pairs grows with the square. The data has at most 14 variants. |
+| A difference too small to plan for is a `ValueError` | It ended in an unclear `OverflowError`. |
+| The message about more clicks than impressions has no numbers | The error does not need to repeat the data. |
+| More tests for the 0.0005 limit, alpha, power and the lower end of the interval | Deliberate mistakes there were not caught. |
+| The docs explain power with several variants and looking again | 80% power holds for one pair, and a second look raises the rate of false winners. |
+
+Known limit: if the plan is very uneven, a clearly wrong split can come out as `too little data`. With
+planned shares of 99.95% and 0.05%, 4,000 and 4,000 impressions give that answer, because the small
+variant should have had only 4.

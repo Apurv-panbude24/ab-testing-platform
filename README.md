@@ -115,8 +115,16 @@ Know before use:
   planned split. The sources support an equal one, but none confirms it for every test.
 - **The smallest lift worth finding, 20%, is a judgement.** At a click rate of 1.5% it needs about
   28,000 impressions per variant, so small tests often end as `keep running`. Change it with `lift`.
-- **A result may be read only once.** Upworthy's editors could watch a test and stop it, so on that
-  data false winners are more frequent than the 5% limit says.
+- **80% power is per pair.** A winner has to beat every other variant, so with more than two the
+  chance to find a true one is lower. In a simulation `decide` answered `ship` in 82% of the tests
+  with 2 variants, 74% with 3, 65% with 4 and 55% with 6. Setup: 3,000 simulated tests each, one
+  variant at a 1.8% click rate and the others at 1.5%, every variant with 5% more impressions than
+  `impressions_needed` gives for 1.5%, a 20% lift and the corrected level, NumPy seed 20270102.
+- **The calculated need is slightly too low when one variant is better**, because `decide` plans with
+  the click rate of all variants together.
+- **A result may be read only once.** `keep running` means more data is needed, but looking again
+  after more data raises the rate of false winners above 5%. Upworthy's editors could watch a test and
+  stop it, so that data has the same problem. Day 4 measures the effect of looking too early.
 - The correction covers one test, not a list of winners from many tests.
 
 Every decision with its reason and source is in the

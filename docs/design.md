@@ -26,11 +26,16 @@ Limits
 ## Decisions a test can get
 Checked in this order:
 1. `invalid`: the split does not match the plan (sample ratio mismatch, chi-square test, p below 0.0005). No result is shown.
-2. `ship`: one variant is significantly better than every other one, after correction for all comparisons in the test. With effect and confidence interval.
-3. `do not ship`: no such variant, although there is enough data for the smallest effect worth finding, a 20% relative lift in click rate.
-4. `keep running`: no such variant, and not enough data for that effect or to check the split.
+2. `keep running`: too little data to check the split, or a variant without impressions.
+3. `ship`: one variant is significantly better than every other one, after correction for all comparisons in the test. With effect and confidence interval.
+4. `keep running`: no such variant, and either not enough data for the smallest effect worth finding, a 20% relative lift in click rate, or a click rate from which that lift cannot be planned (no clicks, or so high that 20% more would pass 100%).
+5. `do not ship`: no such variant, although there is enough data. This does not always mean that all variants are equal: several good ones can be too close to each other. The reason given with the decision says if some variants differ.
 
-The Upworthy file holds no planned split and names no control, so an equal split is assumed and every variant is compared with every other one. A result is assumed to be read once. Reasons and sources: [day 2 plan](plans/2027-01-02-day-2-statistics.md).
+"Enough data" means 80% power for one pair of variants. With more than two, the chance to find a true winner is lower, because it has to beat every other variant. `decide` also plans with the click rate of all variants together. If one is better, that rate is a little too high and the calculated need a little too low.
+
+`keep running` is not a free second try: looking again after more data raises the rate of false winners above 5%. Day 4 measures the effect of looking too early.
+
+The Upworthy file holds no planned split and names no control, so an equal split is assumed and every variant is compared with every other one. The 5% limit only holds if a result is read once. Reasons and sources: [day 2 plan](plans/2027-01-02-day-2-statistics.md).
 
 ## Milestones
 | Day | Work |
