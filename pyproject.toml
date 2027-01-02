@@ -6,13 +6,20 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = ["psycopg[binary]>=3.2,<4"]
+dependencies = [
+    "psycopg[binary]>=3.2,<4",
+    "scipy>=1.14,<2",
+]
 
 [project.scripts]
 ab-testing = "ab_testing_platform.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff==0.17.8"]
+dev = [
+    "numpy>=2",
+    "pytest>=8",
+    "ruff==0.17.8",
+]
 
 [build-system]
 requires = ["hatchling>=1.27"]
