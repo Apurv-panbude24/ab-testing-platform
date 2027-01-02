@@ -72,6 +72,12 @@ def test_rejects_invalid_plans(options, message):
         impressions_needed(**options)
 
 
+@pytest.mark.parametrize(("rate", "lift"), [(0.1, 1e-17), (1e-200, 0.2)])
+def test_a_size_too_large_to_calculate_is_an_error(rate, lift):
+    with pytest.raises(ValueError, match="too small"):
+        impressions_needed(rate, lift)
+
+
 def test_too_few_impressions_to_detect_anything():
     with pytest.raises(ValueError, match="too few"):
         detectable_lift(rate=0.5, impressions=5)

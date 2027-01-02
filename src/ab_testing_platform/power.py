@@ -10,8 +10,11 @@ def _needed(rate: float, lift: float, alpha: float, power: float) -> float:
     """Impressions per variant, not rounded: (z_alpha/2 + z_power)² × variances / difference²."""
     other = rate * (1 + lift)
     variances = rate * (1 - rate) + other * (1 - other)
-    z = stats.norm.isf(alpha / 2) + stats.norm.ppf(power)
-    return float(z**2 * variances / (other - rate) ** 2)
+    z = float(stats.norm.isf(alpha / 2) + stats.norm.ppf(power))
+    squared_difference = (other - rate) ** 2
+    if squared_difference == 0:  # the two rates are too close for the computer to tell apart
+        return math.inf
+    return z**2 * variances / squared_difference
 
 
 def check_levels(alpha: float, power: float) -> None:
@@ -37,7 +40,10 @@ def impressions_needed(rate: float, lift: float, alpha: float = 0.05, power: flo
     _check_rate(rate)
     if not (lift != 0 and 0 < rate * (1 + lift) < 1):
         raise ValueError("The lift must not be 0 and must give a click rate between 0 and 1.")
-    return math.ceil(_needed(rate, lift, alpha, power))
+    needed = _needed(rate, lift, alpha, power)
+    if math.isinf(needed):
+        raise ValueError("The difference is too small to calculate the impressions needed.")
+    return math.ceil(needed)
 
 
 def detectable_lift(
