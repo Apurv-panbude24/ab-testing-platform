@@ -14,13 +14,16 @@ def _needed(rate: float, lift: float, alpha: float, power: float) -> float:
     return float(z**2 * variances / (other - rate) ** 2)
 
 
-def _check_plan(rate: float, alpha: float, power: float) -> None:
-    if not 0 < rate < 1:
-        raise ValueError("The click rate must be between 0 and 1.")
+def check_levels(alpha: float, power: float) -> None:
     if not 0 < alpha < 1:
         raise ValueError("alpha must be between 0 and 1.")
     if not 0.5 <= power < 1:
         raise ValueError("The power must be at least 0.5 and below 1.")
+
+
+def _check_rate(rate: float) -> None:
+    if not 0 < rate < 1:
+        raise ValueError("The click rate must be between 0 and 1.")
 
 
 def impressions_needed(rate: float, lift: float, alpha: float = 0.05, power: float = 0.8) -> int:
@@ -30,7 +33,8 @@ def impressions_needed(rate: float, lift: float, alpha: float = 0.05, power: flo
     `power` is the chance of a significant result if that change is real. With m comparisons, pass
     alpha / m. Assumes equally large variants and enough clicks for the normal approximation.
     """
-    _check_plan(rate, alpha, power)
+    check_levels(alpha, power)
+    _check_rate(rate)
     if not (lift != 0 and 0 < rate * (1 + lift) < 1):
         raise ValueError("The lift must not be 0 and must give a click rate between 0 and 1.")
     return math.ceil(_needed(rate, lift, alpha, power))
@@ -44,7 +48,8 @@ def detectable_lift(
     The reverse of `impressions_needed`, with the same assumptions: it searches for the lift that
     needs exactly this many impressions.
     """
-    _check_plan(rate, alpha, power)
+    check_levels(alpha, power)
+    _check_rate(rate)
     impressions = operator.index(impressions)
     largest = (1 - rate) / rate  # the lift that would reach a click rate of 100%
     if impressions < _needed(rate, largest, alpha, power):
