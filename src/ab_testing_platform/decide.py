@@ -1,5 +1,6 @@
 """Turns the counts of one test into a decision. The rules are explained in docs/design.md."""
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -37,8 +38,8 @@ def decide(
     again and again while a test runs finds false winners more often than alpha.
     """
     check_levels(alpha, power)
-    if not lift > 0:
-        raise ValueError("The smallest lift worth finding must be above 0.")
+    if not 0 < lift < math.inf:
+        raise ValueError("The smallest lift worth finding must be a finite number above 0.")
 
     split = check_split([variant.impressions for variant in variants], shares)
     if split.status == "mismatch":
@@ -54,17 +55,22 @@ def decide(
         reason = "One variant is better than every other one."
         return Decision("ship", reason, split, comparisons, winner)
 
+    if any(pair.result.low > 0 or pair.result.high < 0 for pair in comparisons):
+        finding = "Some variants differ, but none beats all of them."
+    else:
+        finding = "No clear difference between any variants."
+
     clicks = sum(variant.clicks for variant in variants)
     rate = clicks / sum(variant.impressions for variant in variants)
     if not 0 < rate * (1 + lift) < 1:
-        reason = "The smallest lift cannot be planned from this click rate."
+        reason = f"{finding} The smallest lift cannot be planned from this click rate."
         return Decision("keep running", reason, split, comparisons)
 
     needed = impressions_needed(rate, lift, alpha / len(comparisons), power)
     if min(variant.impressions for variant in variants) < needed:
-        reason = "No clear winner, and too little data for the smallest lift worth finding."
+        reason = f"{finding} Too little data for the smallest lift worth finding."
         return Decision("keep running", reason, split, comparisons, impressions_needed=needed)
-    reason = "Enough data, but no variant is better than every other one."
+    reason = f"{finding} Enough data for the smallest lift worth finding."
     return Decision("do not ship", reason, split, comparisons, impressions_needed=needed)
 
 

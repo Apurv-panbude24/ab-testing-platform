@@ -66,6 +66,45 @@ def test_two_equally_good_variants_are_no_winner():
     assert decision.verdict == "do not ship"
 
 
+def test_says_that_some_variants_differ_although_none_wins():
+    enough = decide([Variant(50_000, 1_000), Variant(50_000, 1_005), Variant(50_000, 700)])
+    too_little = decide([Variant(10_000, 200), Variant(10_000, 205), Variant(10_000, 120)])
+
+    assert enough.verdict == "do not ship"
+    assert "Some variants differ, but none beats all of them." in enough.reason
+    assert "Enough data" in enough.reason
+    assert too_little.verdict == "keep running"
+    assert "Some variants differ, but none beats all of them." in too_little.reason
+    assert "Too little data" in too_little.reason
+
+
+def test_says_that_no_variants_differ():
+    enough = decide([Variant(30_000, 450), Variant(30_000, 455)])
+    too_little = decide([Variant(3_500, 50), Variant(3_500, 55)])
+
+    assert enough.reason.startswith("No clear difference between any variants.")
+    assert too_little.reason.startswith("No clear difference between any variants.")
+
+
+def test_alpha_decides_what_counts_as_better():
+    # p = 0.046 for this pair, see test_compare.py.
+    variants = [Variant(3_500, 60), Variant(3_500, 40)]
+
+    assert decide(variants).verdict == "ship"
+    assert decide(variants, alpha=0.01).verdict == "keep running"
+
+
+# Expected values from statsmodels 0.14.2 as in test_power.py, with alpha / 3 for three pairs.
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [({}, 37_244), ({"alpha": 0.01}, 50_745), ({"power": 0.9}, 48_060)],
+)
+def test_alpha_and_power_set_the_impressions_needed(options, expected):
+    decision = decide([Variant(10_000, 152)] * 3, **options)
+
+    assert decision.impressions_needed == expected
+
+
 def test_the_smallest_effect_can_be_changed():
     variants = [Variant(6_000, 90), Variant(6_000, 92)]
 
@@ -96,7 +135,17 @@ def test_one_variant_is_not_a_test():
         decide([Variant(1_000, 20)])
 
 
-@pytest.mark.parametrize("options", [{"lift": 0}, {"lift": -0.2}, {"alpha": 5}, {"power": 1}])
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"lift": 0},
+        {"lift": -0.2},
+        {"lift": float("inf")},
+        {"lift": float("nan")},
+        {"alpha": 5},
+        {"power": 1},
+    ],
+)
 def test_rejects_invalid_rules_whatever_the_data(options):
     # Also when the answer would not need them: here the split is wrong.
     with pytest.raises(ValueError):
